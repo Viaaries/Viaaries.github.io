@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MPI Pemetaan Jurusan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#10233f;font-family:system-ui,-apple-system,sans-serif;color:#13233b}
+#app{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:#f4f7fb;display:flex;flex-direction:column;transform-origin:center}
+header,footer{display:flex;align-items:center;gap:20px;padding:0 32px;background:#10233f;color:#fff;flex:none}
+header{height:78px}footer{height:76px;justify-content:space-between;background:#fff;color:#13233b;border-top:2px solid #cbd5e4}
+header h1{font-size:25px;flex:1}
+.bar{width:260px;height:14px;background:#41577a;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#ffc93c}
+main{flex:1;min-height:0;overflow:auto;padding:24px 40px}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid #24477d;background:#fff;border-radius:10px;padding:9px 18px;font-size:18px;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:4px solid #e08a00}
+.p{background:#24477d;color:#fff}
+.on{background:#dbe8ff;border-width:4px}
+.ok{background:#d8f3e0;border-color:#14703a}.no{background:#ffe1de;border-color:#b3261e}
+h2{font-size:30px;margin-bottom:12px}h3{font-size:21px;margin-bottom:8px}
+p,li{font-size:18px;line-height:1.45}ul,ol{padding-left:22px}
+.cols{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:start}
+.box{background:#fff;border:2px solid #cbd5e4;border-radius:12px;padding:16px 20px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.fb{margin-top:8px;padding:8px 14px;border-radius:8px;border-left:7px solid;font-size:17px;line-height:1.4}
+.fb.ok{border-color:#14703a}.fb.no{border-color:#b3261e}
+.cover{text-align:center;padding-top:80px}.cover h2{font-size:64px;margin:12px 0}.cover p{font-size:24px;margin:8px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:24px;height:100%}
+.menu button{text-align:left;padding:28px 34px;border-top:12px solid var(--c)}.menu b{display:block;font-size:30px;margin-bottom:8px}
+.flow{display:flex;gap:12px;margin-top:18px}.flow button{flex:1;height:110px}
+.venn{display:flex;justify-content:center;margin:10px 0}.venn button{width:145px;height:145px;border-radius:50%;margin:0 -8px}
+textarea{width:100%;height:64px;border:2px solid #7b8ba5;border-radius:8px;padding:8px;font-size:17px}
+select{border:2px solid #24477d;border-radius:8px;padding:6px;font-size:17px;background:#fff}
+</style>
+</head>
+<body>
+<div id="app"><header id="hd"></header><main id="mn"></main><footer id="ft"></footer></div>
+<script>
+const seq=['cover','menu','tujuan','m0','m1','m2','m3','m4','s0','s1','s2','ref'];
+const sub=['Definisi dan tiga bekal','Jurusan Sains (MIPA)','Jurusan Sosial','Jurusan Humaniora','Langkah memilih'];
+let cur='cover',done={},ans={},seen={},rate={},note='',pick={},order=[2,0,3,1],checked=false,sel=null,pairs={},pmsg='';
+const $=id=>document.getElementById(id);
+const R=(q,o,a,why,hint)=>({q,o,a,why,hint});
+const jur=['Sains','Sosial','Humaniora'];
+const quiz={
+m0:[R('Benar atau salah: memilih jurusan cukup mengikuti pilihan teman dekat.',['Benar','Salah'],1,'Jurusan dijalani olehmu sendiri, jadi dasarnya minat, bakat, dan hasil rapor.','Coba pikirkan: apakah minat dan nilaimu pasti sama dengan temanmu?')],
+m1:[R('Meneliti mengapa air sungai tercemar lewat uji sampel.',jur,0,'Uji sampel dan data alam adalah cara kerja Sains.','Perhatikan objeknya: zat di alam yang diuji.'),R('Menerjemahkan cerita rakyat Banten ke bahasa Inggris.',jur,2,'Bahasa dan budaya adalah ranah Humaniora.','Fokus kegiatannya pada bahasa dan budaya.'),R('Mensurvei pengaruh harga bahan pokok pada warung.',jur,1,'Harga dan perilaku usaha adalah kajian ekonomi (Sosial).','Yang diamati adalah ekonomi masyarakat.')],
+m2:[R('Jurusan Sosial hanya berisi hafalan.',['Benar','Salah'],1,'Sosial melatih analisis data, sebab-akibat, dan pemecahan masalah masyarakat.','Ingat akuntansi dan analisis ekonomi.'),R('Siswa Sosial dapat menekuni Manajemen dan Akuntansi di kuliah.',['Benar','Salah'],0,'Keduanya berkaitan erat dengan pelajaran Ekonomi.','Lihat daftar jurusan kuliah di sebelah kiri.')],
+s0:[R('Rani menyukai Biologi dan bercita-cita menjadi perawat. Rapor semester 1: Biologi 88, Kimia 84, Ekonomi 76. Saran terbaik?',['Sains, karena minat, nilai, dan cita-citanya searah','Sosial, karena pelajarannya pasti lebih mudah','Humaniora, karena perawat banyak berkomunikasi'],0,'Tiga bukti (minat, rapor, tujuan) mengarah ke Sains. Keperawatan membutuhkan dasar Biologi dan Kimia.','Jangan memilih dari kesan mudah atau satu keterampilan saja. Cocokkan minat, nilai, dan cita-cita. Tinjau submateri 2.')],
+s1:[R('Dimas pandai berdebat dan suka berita ekonomi (Ekonomi 87), tetapi ingin masuk Sains karena gengsi. Fisikanya 65. Apa langkah yang tepat?',['Tetap Sains agar terlihat pintar','Menimbang Sosial, lalu berdiskusi dengan guru BK dan orang tua','Mengikuti jurusan sahabatnya'],1,'Semua jurusan setara. Minat, bakat, dan rapor Dimas mendukung Sosial, dan diskusi membantu memastikannya.','Gengsi dan teman bukan bukti kecocokan. Tinjau submateri 3 dan 5.')],
+s2:[R('Sari gemar menulis cerpen dan belajar bahasa Jepang (Bahasa Indonesia 90), tetapi nilai Matematikanya 74. Kesimpulan paling tepat?',['Sari tidak cocok di jurusan mana pun','Humaniora layak dipertimbangkan karena minat, bakat, dan nilainya mendukung','Satu nilai rendah otomatis menentukan jurusan'],1,'Lihat pola keseluruhan. Kekuatan Sari ada pada bahasa dan sastra, sementara Matematika tetap bisa ditingkatkan.','Satu nilai tidak menentukan segalanya. Cari pola kekuatan. Tinjau submateri 4.')]};
+const info={
+minat:['Minat','Hal yang kamu sukai dan ingin terus pelajari, walaupun tidak disuruh.'],
+bakat:['Bakat','Kemampuan yang relatif cepat berkembang saat dilatih, misalnya berhitung atau menulis.'],
+rapor:['Rapor','Bukti capaian semester 1. Lihat pola nilai mapel terkait, bukan satu angka saja.']};
+const M=[
+['Sains (MIPA)','Mempelajari alam secara logis lewat pengamatan, hitungan, dan percobaan.','Matematika lanjut, Fisika, Kimia, Biologi','Melatih logika, ketelitian, dan metode ilmiah; membuka jalan ke bidang kesehatan dan teknik.','Kedokteran, Keperawatan, Farmasi, Teknik, Informatika, Pertanian'],
+['Sosial (IPS)','Mempelajari manusia dalam masyarakat, ekonomi, ruang, dan waktu.','Ekonomi, Sosiologi, Geografi, Sejarah','Melatih analisis masalah nyata, komunikasi, dan pengambilan keputusan.','Manajemen, Akuntansi, Hukum, Ilmu Komunikasi, Hubungan Internasional, Psikologi*'],
+['Humaniora (Bahasa dan Budaya)','Mempelajari bahasa, sastra, budaya, dan cara manusia berekspresi.','Sastra Indonesia, Sastra Inggris, bahasa asing, Antropologi','Melatih literasi, kreativitas, empati lintas budaya, dan kemampuan berbahasa.','Sastra, Pendidikan Bahasa, Penerjemahan, Antropologi, Sejarah, Filsafat']];
+const match=[['Suka bahasa asing','Penerjemahan'],['Suka meneliti budaya','Antropologi'],['Suka menulis fiksi','Sastra']],right=[1,2,0];
+const steps=['Kenali minat dan bakatmu','Periksa pola nilai rapor semester 1','Cari info mapel dan jurusan kuliah tujuan','Diskusikan dengan guru BK dan orang tua, lalu putuskan'];
+const solved=k=>quiz[k].every((q,i)=>ans[k+i]===q.a);
+function review(k){const t={m1:1,m2:2,s0:1,s1:2,s2:3}[k];return t===undefined?'':`<button onclick="go('m${t}')">Tinjau ulang: ${sub[t]}</button>`}
+function ask(k){return quiz[k].map((q,i)=>{const c=ans[k+i],ok=c===q.a;return`<div class="box"><p><b>${q.q}</b></p><div class="row">${q.o.map((o,j)=>`<button class="${c===j?(ok?'ok':'no'):''}" onclick="answer('${k}',${i},${j})">${o}</button>`).join('')}</div>${c===undefined?'':`<div class="fb ${ok?'ok':'no'}">${ok?'Tepat. '+q.why:'Belum tepat. '+q.hint+' <div class="row">'+review(k)+'</div>'}</div>`}</div>`}).join('')}
+function answer(k,i,j){ans[k+i]=j;check();draw()}
+function check(){
+ if(solved('m0')&&Object.keys(seen).length===3)done.m0=1;
+ ['m1','m2','s0','s1','s2'].forEach(k=>{if(solved(k))done[k]=1});
+ if(Object.keys(pairs).length===3)done.m3=1;
+ if(Object.keys(rate).length===5)done.ref=1;
+}
+function see(k){seen[k]=1;sel=k;check();draw()}
+function left(i){sel=i;pmsg='';draw()}
+function rightPick(i){
+ if(typeof sel!=='number'){pmsg='<div class="fb no">Pilih dulu minat di kolom kiri.</div>'}
+ else if(sel===i){pairs[i]=1;pmsg=`<div class="fb ok">Cocok. ${match[i][1]} mengembangkan minat: ${match[i][0].toLowerCase()}.</div>`;sel=null}
+ else pmsg=`<div class="fb no">Belum cocok. ${match[i][1]} paling dekat dengan "${match[i][0].toLowerCase()}". Coba cari pasangan lain untuk pilihanmu.</div>`;
+ check();draw()}
+function move(i,d){[order[i],order[i+d]]=[order[i+d],order[i]];checked=false;draw()}
+function verify(){checked=true;if(order.every((v,i)=>v===i))done.m4=1;draw()}
+function setRate(i,v){rate[i]=v;check();draw()}
+function setPick(k,v){pick[k]=v;draw()}
+function material(n){
+ if(n===0)return`<h2>Apa itu pemetaan jurusan?</h2><div class="cols"><div><div class="box"><p>Proses mengenali diri dan mencocokkannya dengan pilihan jurusan atau kelompok mata pelajaran di kelas XI. Tujuannya agar kamu belajar sesuai potensi dan rencana masa depan.</p></div><p>Ketuk ketiga lingkaran:</p><div class="venn">${Object.keys(info).map(k=>`<button class="${seen[k]?'ok':''}" onclick="see('${k}')"><b>${info[k][0]}</b>${seen[k]?' ✓':''}</button>`).join('')}</div>${info[sel]?`<div class="fb ok">${info[sel][1]}</div>`:''}</div><div>${ask('m0')}</div></div>`;
+ if(n<4){const d=M[n-1];let act;
+  if(n<3)act=`<h3>${n===1?'Kelompokkan kegiatan ke jurusan':'Benar atau salah?'}</h3>${ask('m'+n)}`;
+  else act=`<h3>Jodohkan: ketuk minat, lalu jurusan kuliah</h3><div class="cols" style="grid-template-columns:1fr 1fr;gap:14px"><div>${match.map((m,i)=>`<button style="width:100%;margin-bottom:10px" class="${pairs[i]?'ok':sel===i?'on':''}" ${pairs[i]?'disabled':''} onclick="left(${i})">${m[0]}</button>`).join('')}</div><div>${right.map(i=>`<button style="width:100%;margin-bottom:10px" class="${pairs[i]?'ok':''}" ${pairs[i]?'disabled':''} onclick="rightPick(${i})">${match[i][1]}${pairs[i]?' ✓':''}</button>`).join('')}</div></div>${pmsg}`;
+  return`<h2>${d[0]}</h2><div class="cols"><div class="box"><p>${d[1]}</p><p><b>Contoh mapel:</b> ${d[2]}</p><p><b>Kelebihan:</b> ${d[3]}</p><p><b>Jurusan kuliah:</b> ${d[4]}</p>${n===2?'<p style="font-size:15px">*Banyak prodi Psikologi juga menerima atau menganjurkan dasar Biologi. Cek syarat kampus.</p>':''}</div><div>${act}</div></div>`}
+ const ok=order.every((v,i)=>v===i),w=order.findIndex((v,i)=>v!==i);
+ return`<h2>Langkah memilih jurusan</h2><p>Susun dari langkah pertama sampai terakhir dengan tombol naik dan turun.</p>${order.map((v,i)=>`<div class="box row" style="padding:8px 16px;margin:8px 0"><b>${i+1}.</b><p style="flex:1">${steps[v]}</p><button aria-label="Naik" ${i?'':'disabled'} onclick="move(${i},-1)">▲ Naik</button><button aria-label="Turun" ${i<3?'':'disabled'} onclick="move(${i},1)">▼ Turun</button></div>`).join('')}<button class="p" onclick="verify()">Periksa urutan</button>${checked?`<div class="fb ${ok?'ok':'no'}">${ok?'Tepat. Kenali diri, lihat bukti, cari informasi, baru diskusikan dan putuskan.':`Belum tepat di posisi ${w+1}. Mulai dari mengenali diri, lalu bukti nilai, informasi, dan keputusan di akhir.`}</div>`:''}`;
+}
+function reflect(){
+ const redo=sub.map((s,i)=>rate[i]==='ulang'?`<button class="no" onclick="go('m${i}')">Ulangi: ${s}</button>`:'').join('');
+ const S=(k,label)=>`<label>${label} <select onchange="setPick('${k}',this.value)"><option value="">pilih</option>${jur.map(j=>`<option ${pick[k]===j?'selected':''}>${j}</option>`).join('')}</select></label>`;
+ let r='';if(pick.a&&pick.b&&pick.c){const v=[pick.a,pick.b,pick.c],top=jur.find(j=>v.filter(x=>x===j).length>1);r=`<div class="fb ${top?'ok':'no'}">${top?`Pilihan sementara: <b>${top}</b> (didukung ${v.filter(x=>x===top).length} dari 3 bekal). Bicarakan dengan guru BK dan orang tua.`:'Ketiga bekalmu menunjuk arah berbeda. Itu wajar. Ajak guru BK berdiskusi sebelum memutuskan.'}</div>`}
+ return`<h2>Refleksi pembelajaran</h2><div class="cols"><div>${sub.map((s,i)=>`<div class="box row" style="padding:7px 12px;margin:0 0 7px"><p style="flex:1">${s}</p><button class="${rate[i]==='paham'?'ok':''}" onclick="setRate(${i},'paham')">Sudah paham</button><button class="${rate[i]==='ulang'?'no':''}" onclick="setRate(${i},'ulang')">Perlu diulang</button></div>`).join('')}<div class="row">${redo||(done.ref?'<div class="fb ok">Semua submateri sudah kamu pahami.</div>':'<p>Nilai kelima submateri di atas.</p>')}</div></div><div><div class="box"><h3>Peta diriku</h3><div class="row">${S('a','Minatku')}${S('b','Bakatku')}${S('c','Nilai rapor terkuat')}</div>${r}</div><label for="nt"><b>Catatan singkatku</b></label><textarea id="nt" oninput="note=this.value" placeholder="Apa yang masih ingin kamu tanyakan?">${note.replace(/</g,'&lt;')}</textarea></div></div>`;
+}
+function view(){
+ if(cur==='cover')return`<div class="cover"><p>Bimbingan dan Konseling, Fase E / Kelas X</p><h2>Pemetaan Jurusan</h2><p>Kenali Sains, Sosial, dan Humaniora, lalu temukan arahmu.</p><p>Pengembang: TIM BK</p><br><button class="p" style="font-size:26px;padding:18px 40px" onclick="go('menu')">Mulai Pembelajaran</button></div>`;
+ if(cur==='menu'){const m=[0,1,2,3,4].filter(i=>done['m'+i]).length,s=[0,1,2].filter(i=>done['s'+i]).length;return`<div class="menu">${[['tujuan','Tujuan Pembelajaran',done.tujuan?'Sudah dibaca ✓':'Belum dibaca','#2463c9'],['m0','Materi Lengkap',m+' dari 5 submateri selesai','#14803f'],['s0','Latihan Soal',s+' dari 3 studi kasus tepat','#c56a00'],['ref','Refleksi Pembelajaran',Object.keys(rate).length+' dari 5 submateri dinilai','#8a3fa8']].map(c=>`<button style="--c:${c[3]}" onclick="go('${c[0]}')"><b>${c[1]}</b>${c[2]}</button>`).join('')}</div>`}
+ if(cur==='tujuan')return`<h2>Tujuan pembelajaran</h2><div class="box"><p style="font-size:23px">Siswa dapat menentukan dan memilih jurusan di kelas XI sesuai dengan minat, bakat, dan hasil rapor semester 1.</p></div><h3>Capaian belajar</h3><ul><li>Menjelaskan arti pemetaan jurusan.</li><li>Membedakan kelebihan dan arah kuliah Sains, Sosial, dan Humaniora.</li><li>Memutuskan pilihan berdasarkan bukti tentang dirimu.</li></ul><p style="margin-top:16px">Peta eksplorasi (ketuk untuk membuka):</p><div class="flow">${sub.map((s,i)=>`<button class="${done['m'+i]?'ok':''}" onclick="go('m${i}')">${i+1}. ${s}</button>`).join('')}</div><p style="margin-top:14px">Setelah itu: latihan studi kasus, lalu refleksi.</p><p style="font-size:15px">Nama dan paket mata pelajaran dapat berbeda sesuai kebijakan sekolah.</p>`;
+ if(cur[0]==='m')return material(+cur[1]);
+ if(cur[0]==='s')return`<h2>Studi kasus ${+cur[1]+1} dari 3</h2>${ask(cur)}`;
+ return reflect();
+}
+function draw(){
+ const i=seq.indexOf(cur),n=Object.keys(done).length,pct=Math.round(n/10*100),need=/^[ms]\d/.test(cur)&&!done[cur];
+ const title=cur==='cover'?'Ruang Murid':cur==='menu'?'Menu Pembelajaran':cur==='tujuan'?'Tujuan Pembelajaran':cur==='ref'?'Refleksi':cur[0]==='m'?`Materi ${+cur[1]+1} dari 5`:'Latihan Soal';
+ $('hd').innerHTML=`<h1>${title}</h1><span>Progres ${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div><button onclick="go('menu')">Menu Utama</button>`;
+ $('mn').innerHTML=view();
+ const help={cover:'Ketuk Mulai Pembelajaran.',menu:'Pilih salah satu kartu.',tujuan:'Baca tujuan, lalu ketuk Lanjut.',ref:'Nilai pemahamanmu dengan jujur.'}[cur]||(need?(cur==='m0'?'Buka tiga lingkaran dan jawab dengan tepat.':'Selesaikan aktivitas dengan tepat untuk lanjut.'):'Bagus, silakan lanjut.');
+ $('ft').innerHTML=`<button ${i?'':'disabled'} onclick="go('${seq[i-1]}')">Kembali</button><p>${help}</p><button class="p" ${need||i===seq.length-1?'disabled':''} onclick="go('${seq[i+1]}')">Lanjut</button>`;
+}
+function go(s){cur=s;sel=null;pmsg='';if(s==='tujuan')done.tujuan=1;draw();$('mn').scrollTop=0}
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);$('app').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();draw();
+</script>
+</body>
+</html>
